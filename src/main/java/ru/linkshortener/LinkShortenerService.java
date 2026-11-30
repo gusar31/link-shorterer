@@ -116,6 +116,31 @@ public final class LinkShortenerService implements AutoCloseable {
     }
 
     /**
+     * Меняет лимит переходов, если операцию выполняет создатель ссылки.
+     */
+    public synchronized LinkManagementStatus updateMaxVisits(String alias, UUID requesterId, int maxVisits) {
+        if (maxVisits < 1) {
+            throw new IllegalArgumentException("Лимит переходов должен быть положительным");
+        }
+        LinkManagementStatus status = authorizeOwner(alias, requesterId, LinkManagementStatus.UPDATED);
+        if (status == LinkManagementStatus.UPDATED) {
+            linksByAlias.get(alias).setMaxVisits(maxVisits);
+        }
+        return status;
+    }
+
+    /**
+     * Удаляет ссылку, если операцию выполняет её создатель.
+     */
+    public synchronized LinkManagementStatus delete(String alias, UUID requesterId) {
+        LinkManagementStatus status = authorizeOwner(alias, requesterId, LinkManagementStatus.DELETED);
+        if (status == LinkManagementStatus.DELETED) {
+            linksByAlias.remove(alias);
+        }
+        return status;
+    }
+
+    /**
      * Удаляет все просроченные ссылки из памяти.
      */
     public synchronized void cleanupExpiredLinks() {
@@ -132,6 +157,22 @@ public final class LinkShortenerService implements AutoCloseable {
     @Override
     public void close() {
         cleanupExecutor.shutdownNow();
+    }
+
+    private LinkManagementStatus authorizeOwner(String alias, UUID requesterId, LinkManagementStatus successStatus) {
+        ShortLink shortLink = linksByAlias.get(alias);
+        if (shortLink == null) {
+            return expiredAliases.contains(alias) ? LinkManagementStatus.EXPIRED : LinkManagementStatus.NOT_FOUND;
+        }
+        if (shortLink.isExpired(Instant.now())) {
+            linksByAlias.remove(alias);
+            expiredAliases.add(alias);
+            return LinkManagementStatus.EXPIRED;
+        }
+        if (requesterId == null || !shortLink.getOwnerId().equals(requesterId)) {
+            return LinkManagementStatus.FORBIDDEN;
+        }
+        return successStatus;
     }
 
     private static final class DaemonThreadFactory implements ThreadFactory {

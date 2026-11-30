@@ -10,7 +10,7 @@ public final class ShortLink {
     private final String originalUrl;
     private final String shortUrl;
     private final UUID ownerId;
-    private final int maxVisits;
+    private int maxVisits;
     private final Instant expiresAt;
     private int visits;
 
@@ -52,6 +52,13 @@ public final class ShortLink {
 
     public boolean isVisitLimitReached() {
         return visits >= maxVisits;
+    }
+
+    public void setMaxVisits(int maxVisits) {
+        if (maxVisits < 1) {
+            throw new IllegalArgumentException("Лимит переходов должен быть положительным");
+        }
+        this.maxVisits = maxVisits;
     }
 
     public void registerVisit() {
