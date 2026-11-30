@@ -1,19 +1,25 @@
 package ru.linkshortener;
 
+import java.time.Instant;
 import java.util.UUID;
 
 /**
- * A shortened link and the UUID of the user who created it.
+ * Сокращённая ссылка и UUID пользователя, который её создал.
  */
 public final class ShortLink {
     private final String originalUrl;
     private final String shortUrl;
     private final UUID ownerId;
+    private final int maxVisits;
+    private final Instant expiresAt;
+    private int visits;
 
-    public ShortLink(String originalUrl, String shortUrl, UUID ownerId) {
+    public ShortLink(String originalUrl, String shortUrl, UUID ownerId, int maxVisits, Instant expiresAt) {
         this.originalUrl = originalUrl;
         this.shortUrl = shortUrl;
         this.ownerId = ownerId;
+        this.maxVisits = maxVisits;
+        this.expiresAt = expiresAt;
     }
 
     public String getOriginalUrl() {
@@ -26,5 +32,32 @@ public final class ShortLink {
 
     public UUID getOwnerId() {
         return ownerId;
+    }
+
+    public int getMaxVisits() {
+        return maxVisits;
+    }
+
+    public int getVisits() {
+        return visits;
+    }
+
+    public Instant getExpiresAt() {
+        return expiresAt;
+    }
+
+    public boolean isExpired(Instant now) {
+        return !now.isBefore(expiresAt);
+    }
+
+    public boolean isVisitLimitReached() {
+        return visits >= maxVisits;
+    }
+
+    public void registerVisit() {
+        if (isVisitLimitReached()) {
+            throw new IllegalStateException("Лимит переходов исчерпан");
+        }
+        visits++;
     }
 }
